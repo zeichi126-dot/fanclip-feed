@@ -13,6 +13,7 @@ NUM = re.compile(r"^\d+$")
 MF = re.compile(r"myfans\.jp/(?:[a-z]{2}/)?posts/[0-9a-fA-F-]+")
 WID = re.compile(r"^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9]+)$")
 WID_IN_LINK = re.compile(r"myfans\.jp/(?:[a-z]{2}/)?posts/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9]+)(?![\w\-])")
+CUSER = re.compile(r"^[A-Za-z0-9_.\-]{1,40}$")
 SECRET = re.compile(r"(gh[pousr]_[A-Za-z0-9]{20,}|AAAAAAAAAAAAAAAAAAAA|auth_token|ct0=|Bearer\s+[A-Za-z0-9])")
 
 
@@ -71,7 +72,17 @@ def main(path=FEED_FILE):
         if not TS.match(str(w.get("checked_at"))): e.append("checked_at")
         if not isinstance(w.get("tags"), list) or any(not isinstance(t, str) or t.startswith("#") for t in w["tags"]): e.append("tags")
         if not isinstance(w.get("minutes"), int) or isinstance(w["minutes"], bool) or w["minutes"] < 0: e.append("minutes")
-        if set(w) != {"post_id", "found", "title", "description", "released", "checked_at", "tags", "minutes"}: e.append("keys")
+        if set(w) - {"creator"} != {"post_id", "found", "title", "description", "released", "checked_at", "tags", "minutes"}: e.append("keys")
+        if "creator" in w:
+            cr = w["creator"]
+            if not isinstance(cr, dict):
+                e.append("creator not an object")
+            else:
+                if not (isinstance(cr.get("username"), str) and CUSER.match(cr["username"])): e.append("creator.username")
+                if not all(isinstance(cr.get(k), str) for k in ("name", "about", "avatar_url")): e.append("creator name/about/avatar_url")
+                if cr.get("avatar_url") and not cr["avatar_url"].startswith("https://"): e.append("creator.avatar_url not https")
+                if "id" in cr and not (isinstance(cr["id"], str) and cr["id"]): e.append("creator.id")
+                if set(cr) - {"id"} != {"username", "name", "about", "avatar_url"}: e.append("creator keys")
         if e:
             errs.append("work %s: %s" % (w.get("post_id"), ", ".join(e)))
     referenced = {m.group(1) for p in posts for l in p["links"] for m in WID_IN_LINK.finditer(l)}

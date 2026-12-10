@@ -52,6 +52,9 @@ work linked from a post (plain HTTP, no login/cookies, <=4 requests/s, ~0.25 s e
 them (a few seconds); every work is re-read about once a day (at most 300 re-reads per ingest call). The stderr line
 `works: N in feed; read X new + Y re-read (Z failed) in S s` reports it. A failed read (network, 5xx, 403/429) keeps the old data and
 is retried automatically next time. State: `state/works.json`. `found:false` works stay 7 days, then are dropped.
+Each work also carries `creator` (the myfans creator of the work: username, name, about, avatar_url, id), read from the same page
+response (`__NEXT_DATA__` → `initialData.post.user`), so no extra requests. If the creator can't be determined the key is omitted.
+(The public API `api.myfans.jp/api/v2/posts/<id>` answers 403 to plain HTTP from this box, so it isn't used.)
 No change to the steps above.
 
 ## If something goes wrong

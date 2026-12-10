@@ -80,6 +80,28 @@ def _iso_jst(s):
         return None
 
 
+CREATOR_USERNAME_RE = re.compile(r"^[A-Za-z0-9_.\-]{1,40}$")
+RESERVED_USERNAMES = {"posts", "s", "search", "login", "signup", "ja", "en", "th", "ko"}
+
+
+def creator_from_page(post, meta):
+    """The work's myfans creator, from the same __NEXT_DATA__ blob as the other work fields (no extra request).
+    Primary: initialData.post.user {id, username, name, about, avatar_url}. Fallback: metadata.breadcrumb
+    (creator_username + creator_name only). Returns None when the creator can't be determined (caller omits it)."""
+    u = post.get("user") or {}
+    bc = meta.get("breadcrumb") or {}
+    uname = u.get("username") or bc.get("creator_username") or ""
+    if not (isinstance(uname, str) and CREATOR_USERNAME_RE.match(uname) and uname.lower() not in RESERVED_USERNAMES):
+        return None
+    c = {"username": uname,
+         "name": (u.get("name") if u.get("username") else None) or bc.get("creator_name") or "",
+         "about": u.get("about") or "",
+         "avatar_url": u.get("avatar_url") or ""}
+    if u.get("id"):
+        c["id"] = str(u["id"])
+    return c
+
+
 def parse_page(body):
     """Return a dict of fields from a 200 page body, or {"found": False, ...} when the page isn't viewable."""
     m = NEXT_RE.search(body)
@@ -107,7 +129,8 @@ def parse_page(body):
         or (meta.get("video") or {}).get("duration") or 0
     visible = bool(post.get("id")) and meta.get("public_visibility") not in ("hidden", "private") and not post.get("deleted_at")
     return {"found": visible, "title": title or "", "description": desc or "", "released": released,
-            "tags": tags, "minutes": int(round(dur / 60000.0)) if dur else 0}
+            "tags": tags, "minutes": int(round(dur / 60000.0)) if dur else 0,
+            "creator": creator_from_page(post, meta)}
 
 
 def fetch_work(wid):
@@ -122,7 +145,8 @@ def fetch_work(wid):
         return (out, "ok") if out else (None, "unparsable")
     except urllib.error.HTTPError as e:
         if e.code in (404, 410):
-            return {"found": False, "title": "", "description": "", "released": None, "tags": [], "minutes": 0}, str(e.code)
+            return {"found": False, "title": "", "description": "", "released": None, "tags": [], "minutes": 0,
+                    "creator": None}, str(e.code)
         return None, "http %d" % e.code
     except Exception as e:
         return None, "%s" % type(e).__name__
@@ -137,7 +161,8 @@ def refresh(st, posts, works, now, force_all=False):
         if wid not in ref:
             del tomb[wid]
     new = [w for w in sorted(ref) if w not in works and w not in tomb]
-    due = sorted((w for w, v in works.items() if w in ref and (force_all or ts - v.get("_checked_ts", 0) >= REREAD_AFTER)),
+    due = sorted((w for w, v in works.items() if w in ref and (force_all or "_creator" not in v
+                                                              or ts - v.get("_checked_ts", 0) >= REREAD_AFTER)),
                  key=lambda w: works[w].get("_checked_ts", 0))[:MAX_REREADS_PER_RUN]
     todo = new + due
     stats = {"new": 0, "reread": 0, "failed": 0, "requests": 0, "seconds": 0.0, "blocked": False}
@@ -171,10 +196,10 @@ def refresh(st, posts, works, now, force_all=False):
             old = works.get(wid) or {}
             rec = {"post_id": wid, "found": res["found"], "title": res["title"], "description": res["description"],
                    "released": res["released"], "checked_at": jst_iso(now), "tags": res["tags"],
-                   "minutes": res["minutes"], "_checked_ts": int(ts)}
+                   "minutes": res["minutes"], "_checked_ts": int(ts), "_creator": res.get("creator")}
             if not res["found"]:
                 # not viewable / 404: remember when it first went missing; keep old good info if we had any
-                for k in ("title", "description", "released", "tags", "minutes"):
+                for k in ("title", "description", "released", "tags", "minutes", "_creator"):
                     if not rec[k] and old.get(k):
                         rec[k] = old[k]
                 rec["_false_since"] = old.get("_false_since") or int(ts)
@@ -197,6 +222,9 @@ def prune_unreferenced(works, feed_post_ids_links):
 
 
 def public_work(v):
-    return {"post_id": v["post_id"], "found": bool(v["found"]), "title": v.get("title") or "",
+    out = {"post_id": v["post_id"], "found": bool(v["found"]), "title": v.get("title") or "",
             "description": v.get("description") or "", "released": v.get("released"), "checked_at": v["checked_at"],
             "tags": list(v.get("tags") or []), "minutes": int(v.get("minutes") or 0)}
+    if v.get("_creator"):
+        out["creator"] = dict(v["_creator"])
+    return out
