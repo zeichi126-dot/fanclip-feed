@@ -10,6 +10,10 @@ https://raw.githubusercontent.com/zeichi126-dot/fanclip-feed/main/data/fanclip-f
 ## 中身
 - `generated_at`: 書き出した日時(日本時間 `+09:00`)
 - `people`: 投稿者ごとの `handle` / `user_id` / `name` / `bio` / `myfans_url`(無ければ `""`)
+- `works`: 作品(myfans.jp/posts/<ID>)ごとに 1 つ。`post_id`, `found`(ページが見られれば true・404/削除/非公開は false),
+  `title`, `description`(ページの JSON-LD / meta のまま), `released`, `checked_at`, `tags`, `minutes`(動画の長さ・分)。
+  新しい作品は見つけた回に、そのあとは 1 日 1 回ページを読み直します。`found:false` は 7 日間残して消します。
+  ログイン不要で見えるページだけを読んでいます。
 - `posts`: 投稿ごとの `id`, `handle`, `user_id`, `posted_at`, `text`(t.co は元の住所に戻してあります), `links`(先頭が
   `https://myfans.jp/posts/<作品ID>`), `hashtags`, `likes`, `views`(分からなければ null), `counted_at`, `video_url`
   (video.twimg.com の mp4・いちばん高画質), `thumb_url`(pbs.twimg.com), `width`, `height`, `seconds`, `is_repost`, `gone`

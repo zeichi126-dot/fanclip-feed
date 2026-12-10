@@ -13,6 +13,7 @@ DATA_DIR = os.path.join(ROOT, "data")
 STATE_FILE = os.path.join(STATE_DIR, "state.json")      # small: queries, budget, run, queues
 POSTS_FILE = os.path.join(STATE_DIR, "posts.json")      # posts db (one post per line)
 CACHE_FILE = os.path.join(STATE_DIR, "cache.json")      # users + mfco.link resolution cache
+WORKS_FILE = os.path.join(STATE_DIR, "works.json")      # myfans works db (internal fields incl.)
 PLAN_FILE = os.path.join(STATE_DIR, "plan.json")        # last printed plan (call_id -> call)
 FEED_FILE = os.path.join(DATA_DIR, "fanclip-feed.json")
 LOCK_FILE = os.path.join(STATE_DIR, ".lock")
@@ -40,15 +41,15 @@ QUERIES = {
     "myfans": 'url:"myfans.jp/posts" has:videos -is:retweet',
 }
 
-POST_FIELDS = ["created_at", "entities", "public_metrics", "attachments", "author_id", "note_post", "text", "id"]
+POST_FIELDS = ["created_at", "entities", "public_metrics", "attachments", "note_post", "text", "id"]  # author_id is rejected here; it comes via the author_id expansion
 EXPANSIONS = ["attachments.media_keys", "author_id", "referenced_posts"]
 MEDIA_FIELDS = ["type", "variants", "duration_ms", "width", "height", "preview_image_url", "media_key"]
 USER_FIELDS = ["username", "name", "description", "entities", "url", "id"]
 
-MYFANS_POST_RE = re.compile(
-    r"https?://(?:www\.)?myfans\.jp/(?:[a-z]{2}/)?posts/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9]+)")
-MYFANS_POST_TEXT_RE = re.compile(
-    r"myfans\.jp/(?:[a-z]{2}/)?posts/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9]+)")
+_ID = r"([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9]+)(?![\w\-])"
+MYFANS_POST_RE = re.compile(r"https?://(?:www\.)?myfans\.jp/(?:[a-z]{2}/)?posts/" + _ID)
+MYFANS_POST_TEXT_RE = re.compile(r"myfans\.jp/(?:[a-z]{2}/)?posts/" + _ID)
+WORK_ID_IN_LINK_RE = MYFANS_POST_RE
 
 
 def now_utc():
@@ -118,6 +119,7 @@ def default_state():
         "pending": {},
         "rejected": {},
         "tombstones": {},
+        "works_dropped": {},
         "errors": [],
         "stats": {"runs": []},
     }
@@ -133,6 +135,14 @@ def load_all():
     cache.setdefault("users", {})
     cache.setdefault("mfco", {})
     return st, posts, cache
+
+
+def load_works():
+    return _read_json(WORKS_FILE, {})
+
+
+def save_works(works):
+    _atomic_write(WORKS_FILE, dump_lines(works))
 
 
 def dump_lines(obj_dict, sort_key=None):

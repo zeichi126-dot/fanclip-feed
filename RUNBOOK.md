@@ -46,10 +46,19 @@ cd /workspace/fanclip-feed && python3 bin/ingest.py --publish-if-done C1=<path> 
 A normal hourly run takes 1–3 rounds: round 1 is new-post searches plus due recounts, and later rounds
 fetch more search pages and fill in the newly found posts.
 
+## MyFans works ("works" in the feed): automatic, nothing to do
+`bin/ingest.py` (also in `--rebuild` mode, i.e. `publish.sh`) reads the public `https://myfans.jp/posts/<id>` page of every
+work linked from a post (plain HTTP, no login/cookies, <=4 requests/s, ~0.25 s each). New works are read in the run that finds
+them (a few seconds); every work is re-read about once a day (at most 300 re-reads per ingest call). The stderr line
+`works: N in feed; read X new + Y re-read (Z failed) in S s` reports it. A failed read (network, 5xx, 403/429) keeps the old data and
+is retried automatically next time. State: `state/works.json`. `found:false` works stay 7 days, then are dropped.
+No change to the steps above.
+
 ## If something goes wrong
 - `bin/publish.sh` alone always rewrites the feed with a fresh `generated_at`, validates it, and pushes.
   Run it at the end of any run that broke halfway, so the feed is still rewritten every hour.
 - `python3 bin/validate.py` checks the feed against the spec (exit 1 on a problem).
+- If the "X reads left" note is not inside a result file, add `--reads-left=<minute>/<today>` to the ingest command (optional).
 - If `reads_left_minute` was low (<10), wait one minute before the next batch.
 - Recent warnings are in `state/state.json` → `errors`.
 - Push rejected: `git pull --rebase origin main && git push origin HEAD:main`.

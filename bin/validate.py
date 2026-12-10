@@ -11,6 +11,8 @@ from common import FEED_FILE  # noqa: E402
 TS = re.compile(r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\+09:00$")
 NUM = re.compile(r"^\d+$")
 MF = re.compile(r"myfans\.jp/(?:[a-z]{2}/)?posts/[0-9a-fA-F-]+")
+WID = re.compile(r"^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9]+)$")
+WID_IN_LINK = re.compile(r"myfans\.jp/(?:[a-z]{2}/)?posts/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9]+)(?![\w\-])")
 SECRET = re.compile(r"(gh[pousr]_[A-Za-z0-9]{20,}|AAAAAAAAAAAAAAAAAAAA|auth_token|ct0=|Bearer\s+[A-Za-z0-9])")
 
 
@@ -22,7 +24,7 @@ def main(path=FEED_FILE):
     if SECRET.search(raw.decode("utf-8")):
         errs.append("something that looks like a secret is in the feed")
     d = json.loads(raw.decode("utf-8"))
-    if set(d) != {"generated_at", "people", "posts"}:
+    if set(d) != {"generated_at", "works", "people", "posts"}:
         errs.append("top-level keys: %s" % sorted(d))
     if not TS.match(d.get("generated_at", "")):
         errs.append("generated_at format")
@@ -56,12 +58,34 @@ def main(path=FEED_FILE):
                 or not all(isinstance(u.get(k), str) for k in ("name", "bio", "myfans_url")):
             errs.append("person %s malformed" % u.get("user_id"))
         puids.add(u.get("user_id"))
+    wids = set()
+    for w in d["works"]:
+        e = []
+        if not (isinstance(w.get("post_id"), str) and WID.match(w["post_id"])): e.append("post_id")
+        if w.get("post_id") in wids: e.append("duplicate post_id")
+        wids.add(w.get("post_id"))
+        if not isinstance(w.get("found"), bool): e.append("found")
+        if not isinstance(w.get("title"), str) or (w.get("found") and not w["title"]): e.append("title")
+        if not isinstance(w.get("description"), str): e.append("description")
+        if w.get("released") is not None and not TS.match(str(w["released"])): e.append("released")
+        if not TS.match(str(w.get("checked_at"))): e.append("checked_at")
+        if not isinstance(w.get("tags"), list) or any(not isinstance(t, str) or t.startswith("#") for t in w["tags"]): e.append("tags")
+        if not isinstance(w.get("minutes"), int) or isinstance(w["minutes"], bool) or w["minutes"] < 0: e.append("minutes")
+        if set(w) != {"post_id", "found", "title", "description", "released", "checked_at", "tags", "minutes"}: e.append("keys")
+        if e:
+            errs.append("work %s: %s" % (w.get("post_id"), ", ".join(e)))
+    referenced = {m.group(1) for p in posts for l in p["links"] for m in WID_IN_LINK.finditer(l)}
+    for wid in sorted(wids - referenced)[:5]:
+        errs.append("work %s is not referenced by any post" % wid)
+    unread = referenced - wids
+    if unread:   # warning only: a failed/blocked read is retried next run; dropped gone-works also end up here
+        print("WARNING: %d linked work(s) have no works entry yet, e.g. %s" % (len(unread), sorted(unread)[:3]))
     missing = {p["user_id"] for p in posts} - puids
     if missing:
         errs.append("people missing for user_ids %s" % sorted(missing)[:5])
     for x in errs[:40]:
         print("INVALID:", x)
-    print("feed OK: %d posts, %d people, %.1f KB" % (len(posts), len(people), len(raw) / 1024) if not errs
+    print("feed OK: %d posts, %d works, %d people, %.1f KB" % (len(posts), len(d["works"]), len(people), len(raw) / 1024) if not errs
           else "feed has %d problem(s)" % len(errs))
     return 1 if errs else 0
 

@@ -3,7 +3,8 @@
 Usage:
   bin/ingest.py C1=/path/to/raw1.txt C2=/path/to/raw2.txt ...   (call ids from the plan)
   bin/ingest.py --rebuild          # no X data: just retention + rewrite feed (fresh generated_at)
-Options: --no-plan  (don't print a follow-up plan)
+Options: --reads-left=MIN/TODAY  (record the "X reads left" numbers if they were not inside a result file)
+         --no-plan  (don't print a follow-up plan)
          --publish-if-done  (run bin/publish.sh when the follow-up plan has no calls)
 """
 import json
@@ -13,7 +14,8 @@ import sys
 from datetime import datetime, timezone
 
 from common import (MYFANS_POST_TEXT_RE, PLAN_FILE, Lock, budget_roll, canonical_myfans_post, is_mfco, jst_iso,
-                    load_all, log, now_utc, parse_iso, read_raw, save_all)
+                    load_all, load_works, log, save_works, now_utc, parse_iso, read_raw, save_all)
+import works as W
 from feed import build_feed
 from resolve import resolve_many
 
@@ -165,6 +167,7 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     with Lock():
         st, posts, cache = load_all()
+        works = load_works()
         now = now_utc()
         b = budget_roll(st, now)
         run = st.get("run") or {}
@@ -175,6 +178,11 @@ def main():
         if args and plan.get("run_id") != run.get("id"):
             err(st, "plan file belongs to another run; ingesting anyway")
 
+        for a in sys.argv[1:]:   # optional: --reads-left=<minute>/<today> when the reads-left note isn't in a file
+            m = re.match(r"--reads-left=(\d+)/(\d+)$", a)
+            if m:
+                b["reads_left_minute"], b["reads_left_today"] = int(m.group(1)), int(m.group(2))
+                b["observed_at"] = jst_iso(now)
         loaded = []
         for a in args:
             if "=" not in a:
@@ -249,6 +257,10 @@ def main():
                         rec, why = build_record(p, media, users, cache, t, now)
                         if rec:
                             posts[pid] = rec
+                        elif why in ("no myfans post link", "repost", "video from another account"):
+                            del posts[pid]          # edited / no longer qualifies (or earlier parse was wrong)
+                            st["rejected"][pid] = int(now.timestamp())
+                            continue
                         else:
                             update_metrics(posts[pid], p, t)
                         posts[pid]["gone"] = False
@@ -302,7 +314,12 @@ def main():
         for k in [k for k, v in cache["users"].items() if k not in live_uids and ts - v.get("seen_ts", ts) > 7 * 86400]:
             del cache["users"][k]
 
-        n_posts, n_people, size = build_feed(st, posts, cache, now)
+        # MyFans works: plain HTTP (no X calls). New works are read now; every work is re-read about once a day.
+        bad = W.sanitize_posts(st, posts)
+        wstats = W.refresh(st, posts, works, now)
+        n_posts, n_people, size = build_feed(st, posts, cache, now, works)
+        log("works: %d in feed; read %d new + %d re-read (%d failed) in %.1fs; %d bogus-link posts dropped" % (
+            len(works), wstats["new"], wstats["reread"], wstats["failed"], wstats["seconds"], bad))
         log("ingested %d file(s): +%d new posts, %d newly gone; feed %d posts / %d people / %.1f KB; "
             "X calls used today %d (reads left today %s)" % (len(loaded), new_posts, gone_n, n_posts, n_people,
                                                              size / 1024, b["used"], b.get("reads_left_today")))
@@ -311,6 +328,7 @@ def main():
             from plan import print_plan
             calls = print_plan(st, posts, now)
         save_all(st, posts, cache)
+        save_works(works)
     if calls is not None:
         from plan import publish_if_done
         publish_if_done(calls)
