@@ -1,10 +1,10 @@
 {
  "budget": {
   "history": {},
-  "observed_at": "2026-12-10T19:44:24+09:00",
-  "reads_left_minute": 28,
-  "reads_left_today": 674,
-  "used": 17,
+  "observed_at": "2026-12-10T20:00:55+09:00",
+  "reads_left_minute": 27,
+  "reads_left_today": 671,
+  "used": 22,
   "utc_day": "2026-12-10"
  },
  "errors": [],
@@ -13,12 +13,12 @@
   "mfco": {
    "paging": null,
    "query": "url:\"mfco.link\" has:videos -is:retweet",
-   "since_id": "2130976134166925490"
+   "since_id": "2130980537578000558"
   },
   "myfans": {
    "paging": null,
    "query": "url:\"myfans.jp/posts\" has:videos -is:retweet",
-   "since_id": "2130975813457568168"
+   "since_id": "2130980869603037599"
   }
  },
  "rejected": {
@@ -35,25 +35,26 @@
   "2130898884662898949": 1796899444,
   "2130898905412026750": 1796899444,
   "2130965190321856920": 1796899412,
-  "2130976134166925490": 1796899412
+  "2130976134166925490": 1796899412,
+  "2130977085506343001": 1796900455
  },
  "run": {
-  "allowance": 34,
+  "allowance": 37,
   "fresh_searched": [
    "mfco",
    "myfans"
   ],
   "gone": 0,
-  "id": "20261210T104246Z-2b5b52",
-  "new_posts": 90,
+  "id": "20261210T110008Z-af08e0",
+  "new_posts": 11,
   "pages": {
-   "mfco": 5,
+   "mfco": 2,
    "myfans": 2
   },
   "recounted": [],
-  "round": 5,
-  "started_at": "2026-12-10T19:42:46+09:00",
-  "used": 12
+  "round": 2,
+  "started_at": "2026-12-10T20:00:08+09:00",
+  "used": 5
  },
  "stats": {
   "runs": []
