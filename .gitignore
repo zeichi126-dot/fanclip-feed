@@ -1,0 +1,3 @@
+state/.lock
+*.tmp
+__pycache__/
