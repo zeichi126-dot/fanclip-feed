@@ -1,7 +1,7 @@
 {
- "run_id": "20261212T210039Z-632350",
- "round": 2,
- "created_at": "2026-12-13T06:01:09+09:00",
+ "run_id": "20261212T215440Z-19777d",
+ "round": 1,
+ "created_at": "2026-12-13T06:54:40+09:00",
  "calls": {
   "C1": {
    "call_id": "C1",
@@ -14,6 +14,15 @@
   },
   "C2": {
    "call_id": "C2",
+   "kind": "search",
+   "tool": "search_posts_all",
+   "query_key": "myfans",
+   "page": "first",
+   "since_id": "2131801731273294183",
+   "start_time": null
+  },
+  "C3": {
+   "call_id": "C3",
    "kind": "hydrate",
    "tool": "get_posts_by_ids",
    "ids": [
@@ -31,8 +40,8 @@
     "2131842524788461934"
    ]
   },
-  "C3": {
-   "call_id": "C3",
+  "C4": {
+   "call_id": "C4",
    "kind": "recount",
    "tool": "get_posts_by_ids",
    "ids": [
@@ -63,8 +72,8 @@
     "2131725503731998781"
    ]
   },
-  "C4": {
-   "call_id": "C4",
+  "C5": {
+   "call_id": "C5",
    "kind": "recount",
    "tool": "get_posts_by_ids",
    "ids": [
@@ -95,8 +104,8 @@
     "2131708804027085041"
    ]
   },
-  "C5": {
-   "call_id": "C5",
+  "C6": {
+   "call_id": "C6",
    "kind": "recount",
    "tool": "get_posts_by_ids",
    "ids": [
@@ -127,8 +136,8 @@
     "2131698073298685961"
    ]
   },
-  "C6": {
-   "call_id": "C6",
+  "C7": {
+   "call_id": "C7",
    "kind": "recount",
    "tool": "get_posts_by_ids",
    "ids": [
@@ -159,8 +168,8 @@
     "2131741563948781651"
    ]
   },
-  "C7": {
-   "call_id": "C7",
+  "C8": {
+   "call_id": "C8",
    "kind": "recount",
    "tool": "get_posts_by_ids",
    "ids": [
@@ -191,8 +200,8 @@
     "2131566891919667422"
    ]
   },
-  "C8": {
-   "call_id": "C8",
+  "C9": {
+   "call_id": "C9",
    "kind": "recount",
    "tool": "get_posts_by_ids",
    "ids": [
