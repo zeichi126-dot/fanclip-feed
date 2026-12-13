@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Print the X calls to make in this round (JSON). Usage:
-  bin/plan.py --new-run   # first call of an hourly run (sets this run's call allowance)
+  bin/plan.py --new-run   # first call of a run (every 3 hours) (sets this run's call allowance)
   bin/plan.py --new-run --max-calls N   # same, but cap this run at N X calls
   add --publish-if-done to run bin/publish.sh automatically when no calls are needed
   bin/plan.py             # re-print the plan for the current round (ingest.py prints it too)
@@ -11,7 +11,7 @@ import sys
 import uuid
 from datetime import timedelta
 
-from common import (BATCH, EXPANSIONS, FRESH_HOURS, FRESH_INTERVAL, INITIAL_LOOKBACK_HOURS, MAX_CALLS_PER_ROUND,
+from common import (RUN_INTERVAL_HOURS, BATCH, EXPANSIONS, FRESH_HOURS, FRESH_INTERVAL, INITIAL_LOOKBACK_HOURS, MAX_CALLS_PER_ROUND,
                     MAX_CALLS_PER_RUN, MAX_PAGES_PER_QUERY_PER_RUN, MEDIA_FIELDS, MIN_CALLS_PER_RUN, OLD_INTERVAL,
                     PLAN_FILE, POST_FIELDS, USER_FIELDS, Lock, _atomic_write, budget_remaining_today, budget_roll,
                     jst_iso, load_all, now_utc, parse_iso, save_all, x_time_iso)
@@ -24,7 +24,8 @@ def start_run(st, now, cap=None):
     rem = budget_remaining_today(st, now)
     nxt = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
     hours_left = max(1, math.ceil((nxt - now).total_seconds() / 3600))
-    allowance = math.ceil(rem / hours_left)
+    runs_left = max(1, math.ceil(hours_left / RUN_INTERVAL_HOURS))
+    allowance = math.ceil(rem / runs_left)
     allowance = max(MIN_CALLS_PER_RUN, min(MAX_CALLS_PER_RUN, allowance))
     allowance = min(allowance, rem)
     if cap is not None:

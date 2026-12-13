@@ -21,7 +21,8 @@ LOCK_FILE = os.path.join(STATE_DIR, ".lock")
 JST = timezone(timedelta(hours=9))
 
 # ---- tunables -------------------------------------------------------------
-DAILY_BUDGET = 800           # max X calls this collector uses per UTC day
+DAILY_BUDGET = 300           # max X calls this collector uses per UTC day (1000/day is shared with other sessions)
+RUN_INTERVAL_HOURS = 3       # the routine runs every 3 hours
 ACCOUNT_RESERVE = 200        # never push the account's "reads left today" below this
 MAX_CALLS_PER_ROUND = 20     # stay well under 30 reads/minute
 MAX_CALLS_PER_RUN = 60

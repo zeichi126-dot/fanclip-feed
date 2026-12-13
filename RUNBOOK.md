@@ -1,11 +1,11 @@
-# RUNBOOK — hourly collector run (for an agent with no prior context)
+# RUNBOOK — collector run (every 3 hours) (for an agent with no prior context)
 
 Goal: refresh `data/fanclip-feed.json` (X video posts that link to a myfans.jp post) and push it to
-GitHub at least once an hour. X data comes **only** from the `x` MCP namespace via
+GitHub every 3 hours. X data comes **only** from the `x` MCP namespace via
 `CallDynamicTool`; the scripts never call X themselves. They plan the calls, you make them,
 the scripts merge the results. Never put any key, token, password or cookie in the repo.
 
-Budget rules are built into the scripts (≤800 X calls per UTC day, the account is never pushed
+Budget rules are built into the scripts (≤300 X calls per UTC day, the account is never pushed
 below 200 reads left, ≤20 calls per round, per-run allowance spread over the hours left in the
 UTC day). Don't override them. Just follow the plan.
 
@@ -59,7 +59,7 @@ No change to the steps above.
 
 ## If something goes wrong
 - `bin/publish.sh` alone always rewrites the feed with a fresh `generated_at`, validates it, and pushes.
-  Run it at the end of any run that broke halfway, so the feed is still rewritten every hour.
+  Run it at the end of any run that broke halfway, so the feed is still rewritten every run.
 - `python3 bin/validate.py` checks the feed against the spec (exit 1 on a problem).
 - If the "X reads left" note is not inside a result file, add `--reads-left=<minute>/<today>` to the ingest command (optional).
 - If `reads_left_minute` was low (<10), wait one minute before the next batch.
