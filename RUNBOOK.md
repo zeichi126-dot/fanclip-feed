@@ -5,7 +5,7 @@ GitHub every 3 hours. X data comes **only** from the `x` MCP namespace via
 `CallDynamicTool`; the scripts never call X themselves. They plan the calls, you make them,
 the scripts merge the results. Never put any key, token, password or cookie in the repo.
 
-Budget rules are built into the scripts (≤300 X calls per UTC day, the account is never pushed
+Budget rules are built into the scripts (≤200 X calls per UTC day, the account is never pushed
 below 200 reads left, ≤20 calls per round, per-run allowance spread over the hours left in the
 UTC day). Don't override them. Just follow the plan.
 
